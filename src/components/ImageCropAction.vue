@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { onBeforeUnmount, ref, watch } from "vue";
-import Cropper, { type CropperImage, type CropperSelection } from "cropperjs";
+import Cropper, { type CropperCanvas, type CropperImage, type CropperSelection } from "cropperjs";
 
 import Button from "@/components/ui/Button.vue";
 import Dialog from "@/components/ui/Dialog.vue";
@@ -46,7 +46,10 @@ const CROPPER_TEMPLATE =
   "</cropper-selection>" +
   "</cropper-canvas>";
 
+type Rect = { x: number; y: number; width: number; height: number };
+
 let cropper: Cropper | null = null;
+let cropperCanvas: CropperCanvas | null = null;
 let cropperImage: CropperImage | null = null;
 let selection: CropperSelection | null = null;
 
@@ -54,6 +57,7 @@ function destroyCropper() {
   selection?.removeEventListener("change", onSelectionChange);
   cropper?.destroy();
   cropper = null;
+  cropperCanvas = null;
   cropperImage = null;
   selection = null;
   cropBox.value = { x: 0, y: 0, width: 0, height: 0 };
@@ -62,8 +66,8 @@ function destroyCropper() {
 // Maps the selection's on-screen rectangle back to pixel coordinates in the
 // original image, using the image's affine transform (works regardless of
 // how the image was scaled/centered to fit the canvas).
-function naturalRectFromSelection() {
-  if (!selection || !cropperImage || !image.value) {
+function naturalRectFromSelection(rect: Rect | null = selection) {
+  if (!rect || !cropperImage || !image.value) {
     return null;
   }
   const [a, b, c, d, e, f] = cropperImage.$getTransform();
@@ -81,21 +85,99 @@ function naturalRectFromSelection() {
       y: centerY + (-b * u + a * v) / determinant,
     };
   };
-  const topLeft = toNatural(selection.x, selection.y);
-  const bottomRight = toNatural(selection.x + selection.width, selection.y + selection.height);
-  return {
-    x: Math.round(Math.min(topLeft.x, bottomRight.x)),
-    y: Math.round(Math.min(topLeft.y, bottomRight.y)),
-    width: Math.round(Math.abs(bottomRight.x - topLeft.x)),
-    height: Math.round(Math.abs(bottomRight.y - topLeft.y)),
-  };
+  const topLeft = toNatural(rect.x, rect.y);
+  const bottomRight = toNatural(rect.x + rect.width, rect.y + rect.height);
+  // Clamp to the image so on-screen rounding can never leak past its edges.
+  const naturalWidth = image.value.naturalWidth;
+  const naturalHeight = image.value.naturalHeight;
+  const left = Math.min(Math.max(Math.round(Math.min(topLeft.x, bottomRight.x)), 0), naturalWidth);
+  const top = Math.min(Math.max(Math.round(Math.min(topLeft.y, bottomRight.y)), 0), naturalHeight);
+  const right = Math.min(Math.max(Math.round(Math.max(topLeft.x, bottomRight.x)), 0), naturalWidth);
+  const bottom = Math.min(Math.max(Math.round(Math.max(topLeft.y, bottomRight.y)), 0), naturalHeight);
+  return { x: left, y: top, width: right - left, height: bottom - top };
 }
 
-function onSelectionChange() {
-  const rect = naturalRectFromSelection();
+// The image's on-screen rectangle in canvas coordinates (the space the
+// selection lives in), shrunk to whole pixels since the selection is rounded.
+function imageBounds(): Rect | null {
+  if (!cropperCanvas || !cropperImage) {
+    return null;
+  }
+  const canvasRect = cropperCanvas.getBoundingClientRect();
+  const imageRect = cropperImage.getBoundingClientRect();
+  const left = Math.ceil(imageRect.left - canvasRect.left);
+  const top = Math.ceil(imageRect.top - canvasRect.top);
+  const right = Math.floor(imageRect.right - canvasRect.left);
+  const bottom = Math.floor(imageRect.bottom - canvasRect.top);
+  if (right <= left || bottom <= top) {
+    return null;
+  }
+  return { x: left, y: top, width: right - left, height: bottom - top };
+}
+
+function isInside(rect: Rect, bounds: Rect) {
+  return (
+    rect.x >= bounds.x &&
+    rect.y >= bounds.y &&
+    rect.x + rect.width <= bounds.x + bounds.width &&
+    rect.y + rect.height <= bounds.y + bounds.height
+  );
+}
+
+// Keeps the selection inside the image: moves are pushed back to the edge
+// (keeping their size), resizes and new selections are cut at the edge.
+function clampToBounds(next: Rect, current: Rect, bounds: Rect): Rect {
+  const isMove = next.width === current.width && next.height === current.height;
+  if (isMove) {
+    const width = Math.min(next.width, bounds.width);
+    const height = Math.min(next.height, bounds.height);
+    return {
+      x: Math.min(Math.max(next.x, bounds.x), bounds.x + bounds.width - width),
+      y: Math.min(Math.max(next.y, bounds.y), bounds.y + bounds.height - height),
+      width,
+      height,
+    };
+  }
+  const left = Math.max(next.x, bounds.x);
+  const top = Math.max(next.y, bounds.y);
+  const right = Math.min(next.x + next.width, bounds.x + bounds.width);
+  const bottom = Math.min(next.y + next.height, bounds.y + bounds.height);
+  return { x: left, y: top, width: Math.max(right - left, 0), height: Math.max(bottom - top, 0) };
+}
+
+function onSelectionChange(event: Event) {
+  const next = (event as CustomEvent<Rect>).detail;
+  const bounds = imageBounds();
+  if (selection && bounds && !isInside(next, bounds)) {
+    event.preventDefault();
+    const clamped = clampToBounds(next, selection, bounds);
+    if (clamped.width > 0 && clamped.height > 0) {
+      // Re-enters this handler with an in-bounds rect, which is accepted.
+      selection.$change(clamped.x, clamped.y, clamped.width, clamped.height);
+    }
+    return;
+  }
+  const rect = naturalRectFromSelection(next);
   if (rect) {
     cropBox.value = rect;
   }
+}
+
+// Initial selection: 80% of the image, centred on it.
+function resetSelection() {
+  const bounds = imageBounds();
+  if (!selection || !bounds) {
+    selection?.$reset();
+    return;
+  }
+  const width = Math.round(bounds.width * 0.8);
+  const height = Math.round(bounds.height * 0.8);
+  selection.$change(
+    bounds.x + Math.round((bounds.width - width) / 2),
+    bounds.y + Math.round((bounds.height - height) / 2),
+    width,
+    height,
+  );
 }
 
 function initCropper() {
@@ -104,9 +186,20 @@ function initCropper() {
     return;
   }
   cropper = new Cropper(image.value, { template: CROPPER_TEMPLATE });
+  cropperCanvas = cropper.getCropperCanvas();
   cropperImage = cropper.getCropperImage();
   selection = cropper.getCropperSelection();
   selection?.addEventListener("change", onSelectionChange);
+  const current = cropper;
+  // The image is fitted into the canvas once it's ready; only then do its
+  // bounds exist, so the default canvas-relative selection is replaced here.
+  cropperImage?.$ready().then(() => {
+    requestAnimationFrame(() => {
+      if (cropper === current) {
+        resetSelection();
+      }
+    });
+  });
 }
 
 watch(
@@ -146,7 +239,7 @@ function submit() {
         <span class="text-muted-foreground">
           Selection: {{ cropBox.width }} × {{ cropBox.height }} px at ({{ cropBox.x }}, {{ cropBox.y }})
         </span>
-        <Button type="button" variant="outline" size="sm" @click="selection?.$reset()">
+        <Button type="button" variant="outline" size="sm" @click="resetSelection">
           Reset selection
         </Button>
       </div>
