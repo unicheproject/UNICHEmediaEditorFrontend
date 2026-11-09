@@ -4,6 +4,7 @@ import {
   ArrowDownWideNarrow,
   ArrowUpNarrowWide,
   Download,
+  Eye,
   FileAudio,
   FileText,
   Film,
@@ -158,6 +159,10 @@ function hasThumbnail(asset: Asset) {
 
 function canPlay(asset: Asset) {
   return asset.media_type === "audio" || asset.media_type === "video";
+}
+
+function canView(asset: Asset) {
+  return asset.media_type === "image";
 }
 
 function canUseOnTimeline(asset: Asset) {
@@ -465,6 +470,18 @@ async function uploadFiles(event: Event) {
             <Play class="h-4 w-4" />
             <span class="sr-only">Play asset</span>
           </Button>
+          <Button
+            v-else-if="canView(asset)"
+            class="absolute bottom-2 right-2 bg-background/90 shadow-sm backdrop-blur hover:bg-primary hover:text-primary-foreground"
+            variant="outline"
+            size="icon"
+            title="View image"
+            aria-label="View image"
+            @click.stop="openPlayer(asset)"
+          >
+            <Eye class="h-4 w-4" />
+            <span class="sr-only">View image</span>
+          </Button>
         </div>
         <div class="flex min-h-32 flex-1 flex-col p-3">
           <div class="flex items-start justify-between gap-1">
@@ -612,6 +629,17 @@ async function uploadFiles(event: Event) {
           >
             <Play class="h-4 w-4" />
             <span class="sr-only">Play asset</span>
+          </Button>
+          <Button
+            v-else-if="canView(asset)"
+            variant="outline"
+            size="icon"
+            title="View image"
+            aria-label="View image"
+            @click.stop="openPlayer(asset)"
+          >
+            <Eye class="h-4 w-4" />
+            <span class="sr-only">View image</span>
           </Button>
           <Button
             variant="muted"
