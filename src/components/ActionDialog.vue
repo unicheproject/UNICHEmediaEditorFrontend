@@ -10,6 +10,7 @@ import Textarea from "@/components/ui/Textarea.vue";
 import AssetOrderAction from "@/components/AssetOrderAction.vue";
 import AudioMixAction from "@/components/AudioMixAction.vue";
 import ImageCropAction from "@/components/ImageCropAction.vue";
+import ImageResizeAction from "@/components/ImageResizeAction.vue";
 import VideoSubtitleEmbedAction from "@/components/VideoSubtitleEmbedAction.vue";
 import VideoTimelineAction from "@/components/VideoTimelineAction.vue";
 import type { MediaType } from "@/types/api";
@@ -124,6 +125,13 @@ const cropAsset = computed(() => {
   const [asset] = store.selectedAssets;
   return asset?.media_type === "image" ? asset : null;
 });
+const resizeAsset = computed(() => {
+  if (!props.action || props.action.id !== "image.resize") {
+    return null;
+  }
+  const [asset] = store.selectedAssets;
+  return asset?.media_type === "image" ? asset : null;
+});
 
 watch(
   () => props.action?.id,
@@ -193,6 +201,15 @@ function submit() {
     :open="open"
     :action="action"
     :asset="cropAsset"
+    @close="emit('close')"
+    @submit="emit('submit', $event)"
+  />
+
+  <ImageResizeAction
+    v-else-if="action && resizeAsset"
+    :open="open"
+    :action="action"
+    :asset="resizeAsset"
     @close="emit('close')"
     @submit="emit('submit', $event)"
   />
