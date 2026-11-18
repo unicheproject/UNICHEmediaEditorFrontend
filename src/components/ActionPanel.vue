@@ -41,11 +41,11 @@ const tooltipWidth = 288;
 const tooltipGap = 12;
 const viewportMargin = 16;
 
-// Inapplicable actions stay visible but disabled (with a reason) rather than
-// being hidden, so the panel always shows the full set of capabilities.
+// Capabilities the backend marks as disabled are hidden. Enabled actions that
+// don't fit the current selection stay visible but disabled (with a reason).
 const availableActions = computed<ActionOption[]>(() => {
   const capabilities = store.capabilities
-    .filter((capability) => capability.id !== "video.compose")
+    .filter((capability) => capability.enabled && capability.id !== "video.compose")
     .sort((left, right) => {
       const leftPresentation = presentationFor(left);
       const rightPresentation = presentationFor(right);
@@ -120,7 +120,9 @@ watch(
       return;
     }
     const asset = store.assets.find((candidate) => candidate.id === result.assetId);
-    const splitCapability = store.capabilities.find((capability) => capability.id === "video.split");
+    const splitCapability = store.capabilities.find(
+      (capability) => capability.id === "video.split" && capability.enabled,
+    );
     if (asset && splitCapability) {
       store.clearSelection();
       store.toggleAsset(asset.id);
