@@ -37,6 +37,7 @@ const ASSET_ORDER_CAPABILITIES: Record<string, { mediaType: MediaType; itemsLabe
 import {
   assetFieldMediaType,
   capabilitySummary,
+  enumOptionLabel,
   fieldHint,
   fieldInputType,
   fieldLabel,
@@ -307,7 +308,7 @@ function submit() {
 
           <Select v-else-if="property.enum?.length" v-model="values[name]" :suffix="fieldUnit(property)">
             <option v-for="option in property.enum" :key="option" :value="option">
-              {{ option }}
+              {{ enumOptionLabel(property, option) }}
             </option>
           </Select>
 

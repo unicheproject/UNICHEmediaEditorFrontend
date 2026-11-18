@@ -9,6 +9,7 @@ import SliderInput from "@/components/ui/SliderInput.vue";
 import {
   assetFieldMediaType,
   capabilitySummary,
+  enumOptionLabel,
   fieldHint,
   fieldInputType,
   fieldLabel,
@@ -151,7 +152,7 @@ function submit() {
 
         <Select v-if="property.enum?.length" v-model="values[name]" :suffix="fieldUnit(property)">
           <option v-for="option in property.enum" :key="option" :value="option">
-            {{ option }}
+            {{ enumOptionLabel(property, option) }}
           </option>
         </Select>
 

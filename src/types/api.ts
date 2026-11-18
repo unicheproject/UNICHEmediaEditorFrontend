@@ -60,6 +60,8 @@ export interface JsonSchemaProperty {
   "x-unit"?: string;
   // Backend-supplied help text shown below the field.
   "x-help"?: string;
+  // Backend-supplied description for each enum option, keyed by option value.
+  "x-enum-descriptions"?: Record<string, string>;
   items?: JsonSchemaProperty;
   properties?: Record<string, JsonSchemaProperty>;
 }

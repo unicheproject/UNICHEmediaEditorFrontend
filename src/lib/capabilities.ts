@@ -388,6 +388,26 @@ export function fieldHint(
   return property?.["x-help"] || FIELD_META[`${capabilityId}.${fieldName}`]?.hint;
 }
 
+// Description of a single enum option, from the backend's
+// x-enum-descriptions map. Keys are always strings, even for numeric enums
+// (e.g. image.upscale scale: [2, 3, 4] -> {"2": ...}).
+export function enumDescription(
+  property: JsonSchemaProperty | undefined,
+  value: string | number | undefined,
+): string | undefined {
+  if (value === undefined) {
+    return undefined;
+  }
+  return property?.["x-enum-descriptions"]?.[String(value)] || undefined;
+}
+
+// Dropdown label for an enum option: the value followed by its description,
+// when the backend provides one (e.g. "mp4 — MPEG-4 Part 14").
+export function enumOptionLabel(property: JsonSchemaProperty | undefined, value: string | number) {
+  const description = enumDescription(property, value);
+  return description ? `${value} — ${description}` : String(value);
+}
+
 export function fieldMin(
   capabilityId: string,
   fieldName: string,
