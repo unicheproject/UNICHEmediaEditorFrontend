@@ -4,6 +4,7 @@ import { computed, onBeforeUnmount, ref, watch } from "vue";
 import Button from "@/components/ui/Button.vue";
 import Dialog from "@/components/ui/Dialog.vue";
 import Input from "@/components/ui/Input.vue";
+import { capabilitySummary } from "@/lib/capabilities";
 import { useAssetObjectUrl } from "@/composables/useAssetObjectUrl";
 import type { Asset, Capability } from "@/types/api";
 
@@ -218,7 +219,7 @@ function submit() {
   <Dialog
     :open="open"
     :title="action.title"
-    :description="action.description"
+    :description="capabilitySummary(action)"
     class="max-h-[92vh] max-w-4xl overflow-auto"
     @close="emit('close')"
   >

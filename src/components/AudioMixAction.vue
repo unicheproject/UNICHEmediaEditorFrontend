@@ -8,11 +8,13 @@ import Select from "@/components/ui/Select.vue";
 import SliderInput from "@/components/ui/SliderInput.vue";
 import {
   assetFieldMediaType,
+  capabilitySummary,
   fieldHint,
   fieldInputType,
   fieldLabel,
   fieldMax,
   fieldMin,
+  fieldPlaceholder,
   fieldStep,
   fieldUnit,
   isAssetReference,
@@ -111,7 +113,7 @@ function submit() {
   <Dialog
     :open="open"
     :title="action.title"
-    :description="action.description"
+    :description="capabilitySummary(action)"
     @close="emit('close')"
   >
     <form class="space-y-4" @submit.prevent="submit">
@@ -173,7 +175,7 @@ function submit() {
           :required="required.has(name)"
 
           :suffix="fieldUnit(property)"
-          :placeholder="property.description"
+          :placeholder="fieldPlaceholder(property)"
         />
 
         <span v-if="fieldHint(action.id, name, property)" class="field-hint">

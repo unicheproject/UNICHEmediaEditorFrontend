@@ -58,6 +58,8 @@ export interface JsonSchemaProperty {
   maximum?: number;
   // Backend-supplied unit for numeric fields (e.g. "px", "seconds", "dB").
   "x-unit"?: string;
+  // Backend-supplied help text shown below the field.
+  "x-help"?: string;
   items?: JsonSchemaProperty;
   properties?: Record<string, JsonSchemaProperty>;
 }
@@ -72,6 +74,8 @@ export interface Capability {
   id: string;
   title: string;
   description: string;
+  // Backend-supplied explanation of what the job is for, shown in its dialog.
+  summary?: string;
   input_schema: JsonSchema;
   output_schema: JsonSchema;
   supported_media_types: MediaType[];

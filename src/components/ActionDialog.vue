@@ -36,11 +36,13 @@ const ASSET_ORDER_CAPABILITIES: Record<string, { mediaType: MediaType; itemsLabe
 };
 import {
   assetFieldMediaType,
+  capabilitySummary,
   fieldHint,
   fieldInputType,
   fieldLabel,
   fieldMax,
   fieldMin,
+  fieldPlaceholder,
   fieldStep,
   fieldUnit,
   isAssetReference,
@@ -151,10 +153,11 @@ watch(
 );
 
 function fieldHintText(name: string, property: JsonSchemaProperty) {
+  const hint = props.action ? fieldHint(props.action.id, name, property) : undefined;
   if (property.type === "array") {
-    return "Enter comma-separated values.";
+    return hint ? `${hint} Enter comma-separated values.` : "Enter comma-separated values.";
   }
-  return props.action ? fieldHint(props.action.id, name, property) : undefined;
+  return hint;
 }
 
 function inputMin(name: string, property: JsonSchemaProperty) {
@@ -245,7 +248,7 @@ function submit() {
     v-else
     :open="open && !!action"
     :title="action?.title ?? 'Action'"
-    :description="action?.description"
+    :description="action ? capabilitySummary(action) : undefined"
     class="max-h-[90vh] overflow-auto"
     @close="emit('close')"
   >
@@ -311,7 +314,7 @@ function submit() {
           <Textarea
             v-else-if="name.includes('text') || name.includes('prompt')"
             v-model="values[name]"
-            :placeholder="property.description"
+            :placeholder="fieldPlaceholder(property)"
           />
 
           <SliderInput
@@ -334,7 +337,7 @@ function submit() {
             :required="required.has(name)"
 
             :suffix="fieldUnit(property)"
-            :placeholder="property.type === 'array' ? 'Comma-separated values' : property.description"
+            :placeholder="fieldPlaceholder(property) ?? (property.type === 'array' ? 'Comma-separated values' : undefined)"
           />
 
           <span v-if="fieldHintText(name, property)" class="field-hint">

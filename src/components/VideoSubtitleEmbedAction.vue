@@ -4,6 +4,7 @@ import { computed, ref, watch } from "vue";
 import Button from "@/components/ui/Button.vue";
 import Dialog from "@/components/ui/Dialog.vue";
 import Select from "@/components/ui/Select.vue";
+import { capabilitySummary } from "@/lib/capabilities";
 import { useWorkspaceStore } from "@/stores/workspace";
 import type { Capability } from "@/types/api";
 
@@ -63,7 +64,7 @@ function submit() {
   <Dialog
     :open="open"
     :title="action.title"
-    :description="action.description"
+    :description="capabilitySummary(action)"
     @close="emit('close')"
   >
     <form class="space-y-4" @submit.prevent="submit">

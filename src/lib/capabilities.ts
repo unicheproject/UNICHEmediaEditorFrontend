@@ -366,7 +366,18 @@ export function sliderUnit(property?: JsonSchemaProperty) {
   return isPercentField(property) ? "%" : fieldUnit(property);
 }
 
-// Helper text shown below a field. Prefers the backend-supplied description,
+// What the job is for, shown as the dialog description. Prefers the
+// backend-supplied summary, falling back to the short description.
+export function capabilitySummary(capability: Capability): string {
+  return capability.summary || capability.description;
+}
+
+// Placeholder text shown inside a field, from the backend schema description.
+export function fieldPlaceholder(property?: JsonSchemaProperty): string | undefined {
+  return property?.description || undefined;
+}
+
+// Helper text shown below a field. Prefers the backend-supplied x-help,
 // falling back to the static FIELD_META table for capabilities the backend
 // hasn't annotated yet. The unit is rendered inside the input instead.
 export function fieldHint(
@@ -374,7 +385,7 @@ export function fieldHint(
   fieldName: string,
   property?: JsonSchemaProperty,
 ): string | undefined {
-  return property?.description ?? FIELD_META[`${capabilityId}.${fieldName}`]?.hint;
+  return property?.["x-help"] || FIELD_META[`${capabilityId}.${fieldName}`]?.hint;
 }
 
 export function fieldMin(
