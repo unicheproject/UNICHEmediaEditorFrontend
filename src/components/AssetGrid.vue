@@ -32,7 +32,7 @@ import { downloadAsset } from "@/lib/api";
 import { mediaLabel } from "@/lib/capabilities";
 import { cn } from "@/lib/utils";
 import { useWorkspaceStore } from "@/stores/workspace";
-import type { Asset, JobStatus, MediaType } from "@/types/api";
+import type { Asset, JobStatus, MediaType, ProvenanceKind } from "@/types/api";
 
 type SortField = "date" | "name" | "size" | "type";
 type SortDirection = "asc" | "desc";
@@ -50,6 +50,7 @@ const renaming = ref(false);
 
 const searchQuery = ref("");
 const typeFilter = ref<MediaType | "all">("all");
+const provenanceFilter = ref<Exclude<ProvenanceKind, "unknown"> | "all">("all");
 const sortField = ref<SortField>("date");
 const sortDirection = ref<SortDirection>("desc");
 const viewMode = ref<"grid" | "list">("grid");
@@ -77,8 +78,9 @@ const sortedAssets = computed(() => {
   const query = searchQuery.value.trim().toLowerCase();
   const filtered = store.assets.filter((asset) => {
     const matchesType = typeFilter.value === "all" || asset.media_type === typeFilter.value;
+    const matchesProvenance = provenanceFilter.value === "all" || asset.provenance_kind === provenanceFilter.value;
     const matchesQuery = !query || asset.original_filename.toLowerCase().includes(query);
-    return matchesType && matchesQuery;
+    return matchesType && matchesProvenance && matchesQuery;
   });
 
   const direction = sortDirection.value === "asc" ? 1 : -1;
@@ -300,7 +302,7 @@ async function uploadFiles(event: Event) {
           @click="bulkDeleteOpen = true"
         >
           <Trash2 class="h-4 w-4" />
-          Delete all assets
+          Delete selected assets
         </Button>
         <input ref="fileInput" class="hidden" type="file" multiple @change="uploadFiles" />
         <Button
@@ -343,6 +345,12 @@ async function uploadFiles(event: Event) {
         <option v-for="type in presentMediaTypes" :key="type" :value="type">
           {{ mediaLabel(type) }}
         </option>
+      </Select>
+
+      <Select v-model="provenanceFilter" class="w-auto">
+        <option value="all">Original &amp; derived</option>
+        <option value="original">Original only</option>
+        <option value="derived">Derived only</option>
       </Select>
 
       <Select v-model="sortField" class="w-auto">
