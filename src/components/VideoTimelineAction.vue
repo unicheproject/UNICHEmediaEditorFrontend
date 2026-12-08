@@ -4,6 +4,7 @@ import { Plus, Trash2 } from "lucide-vue-next";
 
 import Button from "@/components/ui/Button.vue";
 import Dialog from "@/components/ui/Dialog.vue";
+import TimeRangeSlider from "@/components/ui/TimeRangeSlider.vue";
 import TimeSliderInput from "@/components/ui/TimeSliderInput.vue";
 import { capabilitySummary } from "@/lib/capabilities";
 import { formatTime } from "@/lib/time";
@@ -88,14 +89,6 @@ function seek(value: string | number) {
   }
 }
 
-function setStartToCurrent() {
-  start.value = Math.min(currentTime.value, Math.max(0, end.value - 0.001));
-}
-
-function setEndToCurrent() {
-  end.value = Math.max(currentTime.value, start.value + 0.001);
-}
-
 function addMarkerAtCurrent() {
   const next = rounded(clampTime(currentTime.value));
   if (next <= 0 || (duration.value && next >= duration.value)) {
@@ -126,7 +119,7 @@ function submit() {
   error.value = null;
   if (isTrim.value) {
     if (end.value <= start.value) {
-      error.value = "The end marker must be after the start marker.";
+      error.value = "The end must be after the start.";
       return;
     }
     emit("submit", { start: rounded(start.value), end: rounded(end.value) });
@@ -161,7 +154,23 @@ function submit() {
         @timeupdate="onTimeUpdate"
       />
 
-      <div class="space-y-3 rounded-lg border bg-background p-4">
+      <!-- Trim: one track with start/end handles; moving a handle shows that
+           frame in the video above. -->
+      <div v-if="isTrim" class="space-y-3 rounded-lg border bg-background p-4">
+        <div class="flex flex-wrap items-center justify-between gap-3 text-sm">
+          <span class="font-medium">Part to keep</span>
+          <span class="text-muted-foreground">Video duration {{ formatTime(duration) }}</span>
+        </div>
+        <TimeRangeSlider
+          v-model:start="start"
+          v-model:end="end"
+          :max="duration"
+          :disabled="!duration"
+          @preview="seek"
+        />
+      </div>
+
+      <div v-if="isSplit" class="space-y-3 rounded-lg border bg-background p-4">
         <div class="flex flex-wrap items-center justify-between gap-3 text-sm">
           <span class="font-medium">Playhead</span>
           <span class="text-muted-foreground">Duration {{ formatTime(duration) }}</span>
@@ -176,15 +185,6 @@ function submit() {
         />
 
         <div class="relative h-4 rounded-full bg-muted">
-          <template v-if="isTrim">
-            <div
-              class="absolute top-0 h-4 rounded-full bg-primary/30"
-              :style="{
-                left: duration ? `${(start / duration) * 100}%` : '0%',
-                width: duration ? `${((end - start) / duration) * 100}%` : '0%',
-              }"
-            />
-          </template>
           <button
             v-for="marker in sortedMarkers"
             :key="marker"
@@ -193,40 +193,6 @@ function submit() {
             :style="{ left: markerLeft(marker) }"
             :title="formatTime(marker)"
             @click="seek(marker)"
-          />
-        </div>
-      </div>
-
-      <div v-if="isTrim" class="grid gap-3 md:grid-cols-2">
-        <div class="rounded-lg border bg-background p-4">
-          <div class="flex items-center justify-between gap-3">
-            <p>Start</p>
-            <Button variant="outline" size="sm" @click="setStartToCurrent">
-              Use playhead
-            </Button>
-          </div>
-          <TimeSliderInput
-            v-model="start"
-            class="mt-3"
-            label="Start"
-            :max="duration"
-            :disabled="!duration"
-          />
-        </div>
-
-        <div class="rounded-lg border bg-background p-4">
-          <div class="flex items-center justify-between gap-3">
-            <p>End</p>
-            <Button variant="outline" size="sm" @click="setEndToCurrent">
-              Use playhead
-            </Button>
-          </div>
-          <TimeSliderInput
-            v-model="end"
-            class="mt-3"
-            label="End"
-            :max="duration"
-            :disabled="!duration"
           />
         </div>
       </div>
