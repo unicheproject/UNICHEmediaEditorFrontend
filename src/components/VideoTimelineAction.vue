@@ -209,6 +209,9 @@ function submit() {
         </div>
       </div>
 
+      <!-- :value + @input rather than v-model: v-model writes the value before
+           :max is patched, so when duration and end change together the browser
+           clamps the thumb to the old max (0) and it stays there. -->
       <div v-if="isTrim" class="grid gap-3 md:grid-cols-2">
         <div class="rounded-lg border bg-background p-4">
           <div class="flex items-center justify-between gap-3">
@@ -226,7 +229,8 @@ function submit() {
             min="0"
             :max="duration || 0"
             step="0.001"
-            v-model.number="start"
+            :value="start"
+            @input="start = Number(($event.target as HTMLInputElement).value)"
           />
         </div>
 
@@ -246,7 +250,8 @@ function submit() {
             min="0"
             :max="duration || 0"
             step="0.001"
-            v-model.number="end"
+            :value="end"
+            @input="end = Number(($event.target as HTMLInputElement).value)"
           />
         </div>
       </div>
