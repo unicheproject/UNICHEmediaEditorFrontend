@@ -4,7 +4,9 @@ import { Plus, Trash2 } from "lucide-vue-next";
 
 import Button from "@/components/ui/Button.vue";
 import Dialog from "@/components/ui/Dialog.vue";
+import TimeSliderInput from "@/components/ui/TimeSliderInput.vue";
 import { capabilitySummary } from "@/lib/capabilities";
+import { formatTime } from "@/lib/time";
 import { useAssetObjectUrl } from "@/composables/useAssetObjectUrl";
 import { useWorkspaceStore } from "@/stores/workspace";
 import type { Asset, Capability } from "@/types/api";
@@ -60,18 +62,6 @@ watch(
   },
   { immediate: true },
 );
-
-function formatTime(value: number) {
-  if (!Number.isFinite(value)) {
-    return "00:00.000";
-  }
-  const minutes = Math.floor(value / 60);
-  const seconds = Math.floor(value % 60);
-  const milliseconds = Math.round((value % 1) * 1000);
-  return `${String(minutes).padStart(2, "0")}:${String(seconds).padStart(2, "0")}.${String(
-    milliseconds,
-  ).padStart(3, "0")}`;
-}
 
 function clampTime(value: number) {
   return Math.min(Math.max(value, 0), duration.value || value);
@@ -173,18 +163,16 @@ function submit() {
 
       <div class="space-y-3 rounded-lg border bg-background p-4">
         <div class="flex flex-wrap items-center justify-between gap-3 text-sm">
-          <span class="font-medium">{{ formatTime(currentTime) }}</span>
+          <span class="font-medium">Playhead</span>
           <span class="text-muted-foreground">Duration {{ formatTime(duration) }}</span>
         </div>
 
-        <input
-          class="w-full accent-primary"
-          type="range"
-          min="0"
-          :max="duration || 0"
-          step="0.001"
-          :value="currentTime"
-          @input="seek(($event.target as HTMLInputElement).value)"
+        <TimeSliderInput
+          label="Playhead"
+          :model-value="currentTime"
+          :max="duration"
+          :disabled="!duration"
+          @update:model-value="seek"
         />
 
         <div class="relative h-4 rounded-full bg-muted">
@@ -209,49 +197,36 @@ function submit() {
         </div>
       </div>
 
-      <!-- :value + @input rather than v-model: v-model writes the value before
-           :max is patched, so when duration and end change together the browser
-           clamps the thumb to the old max (0) and it stays there. -->
       <div v-if="isTrim" class="grid gap-3 md:grid-cols-2">
         <div class="rounded-lg border bg-background p-4">
           <div class="flex items-center justify-between gap-3">
-            <div>
-              <p>Start</p>
-              <p class="text-muted-foreground">{{ formatTime(start) }}</p>
-            </div>
+            <p>Start</p>
             <Button variant="outline" size="sm" @click="setStartToCurrent">
               Use playhead
             </Button>
           </div>
-          <input
-            class="mt-3 w-full accent-primary"
-            type="range"
-            min="0"
-            :max="duration || 0"
-            step="0.001"
-            :value="start"
-            @input="start = Number(($event.target as HTMLInputElement).value)"
+          <TimeSliderInput
+            v-model="start"
+            class="mt-3"
+            label="Start"
+            :max="duration"
+            :disabled="!duration"
           />
         </div>
 
         <div class="rounded-lg border bg-background p-4">
           <div class="flex items-center justify-between gap-3">
-            <div>
-              <p>End</p>
-              <p class="text-muted-foreground">{{ formatTime(end) }}</p>
-            </div>
+            <p>End</p>
             <Button variant="outline" size="sm" @click="setEndToCurrent">
               Use playhead
             </Button>
           </div>
-          <input
-            class="mt-3 w-full accent-primary"
-            type="range"
-            min="0"
-            :max="duration || 0"
-            step="0.001"
-            :value="end"
-            @input="end = Number(($event.target as HTMLInputElement).value)"
+          <TimeSliderInput
+            v-model="end"
+            class="mt-3"
+            label="End"
+            :max="duration"
+            :disabled="!duration"
           />
         </div>
       </div>

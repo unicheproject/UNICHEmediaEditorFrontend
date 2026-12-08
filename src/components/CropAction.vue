@@ -5,7 +5,9 @@ import Cropper, { type CropperCanvas, type CropperImage, type CropperSelection }
 import Button from "@/components/ui/Button.vue";
 import Dialog from "@/components/ui/Dialog.vue";
 import Input from "@/components/ui/Input.vue";
+import TimeSliderInput from "@/components/ui/TimeSliderInput.vue";
 import { capabilitySummary } from "@/lib/capabilities";
+import { formatTime } from "@/lib/time";
 import { useAssetObjectUrl } from "@/composables/useAssetObjectUrl";
 import type { Asset, Capability } from "@/types/api";
 
@@ -379,11 +381,6 @@ onBeforeUnmount(() => {
   revokeFrame();
 });
 
-function formatTime(value: number) {
-  const minutes = Math.floor(value / 60);
-  const seconds = (value % 60).toFixed(2).padStart(5, "0");
-  return `${String(minutes).padStart(2, "0")}:${seconds}`;
-}
 
 function submit() {
   const rect = { ...cropBox.value };
@@ -422,19 +419,15 @@ function submit() {
       <div v-if="isVideo" class="space-y-2 rounded-lg border bg-background p-3 text-sm">
         <div class="flex items-center justify-between gap-3">
           <span class="field-label">Preview frame</span>
-          <span class="text-muted-foreground">
-            {{ formatTime(frameTime) }} / {{ formatTime(videoDuration) }}
-          </span>
+          <span class="text-muted-foreground">Duration {{ formatTime(videoDuration) }}</span>
         </div>
-        <input
-          class="w-full accent-primary"
-          type="range"
-          min="0"
-          :max="videoDuration || 0"
-          step="0.01"
-          :value="frameTime"
+        <TimeSliderInput
+          label="Preview frame"
+          :model-value="frameTime"
+          :max="videoDuration"
+          :step="0.01"
           :disabled="!videoDuration"
-          @input="seekFrame(($event.target as HTMLInputElement).value)"
+          @update:model-value="seekFrame"
         />
         <span class="field-hint">Only changes the preview; the crop applies to the whole video.</span>
       </div>
