@@ -99,14 +99,20 @@ function selectionReason(capability: Capability, assets: Asset[]): string | null
   return null;
 }
 
+// Whether the backend can run the capability right now. A capability with
+// no availability info is treated as executable.
+export function isExecutable(capability: Capability) {
+  return capability.availability?.executable !== false;
+}
+
 export function supportsSelection(capability: Capability, assets: Asset[]) {
-  return capability.enabled && selectionReason(capability, assets) === null;
+  return isExecutable(capability) && selectionReason(capability, assets) === null;
 }
 
 // One-line reason an action can't run against the current selection, for
 // display on a disabled action button. Null when the action is applicable.
 export function unavailableReason(capability: Capability, assets: Asset[]): string | null {
-  if (!capability.enabled) {
+  if (!isExecutable(capability)) {
     return "Unavailable";
   }
   return selectionReason(capability, assets);

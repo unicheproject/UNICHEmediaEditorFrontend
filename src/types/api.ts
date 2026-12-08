@@ -82,7 +82,11 @@ export interface Capability {
   output_schema: JsonSchema;
   supported_media_types: MediaType[];
   cost_class: CostClass;
-  enabled: boolean;
+  // Whether the backend can run the job; actions that aren't executable are
+  // hidden from the actions panel. (The backend's `enabled` flag is not used.)
+  availability?: {
+    executable: boolean;
+  };
 }
 
 export interface Job {

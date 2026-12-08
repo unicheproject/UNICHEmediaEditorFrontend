@@ -17,6 +17,7 @@ import {
   costLabel,
   hasAssetIdsInput,
   isAgentAction,
+  isExecutable,
   unavailableReason,
   type ActionOption,
 } from "@/lib/capabilities";
@@ -41,11 +42,11 @@ const tooltipWidth = 288;
 const tooltipGap = 12;
 const viewportMargin = 16;
 
-// Capabilities the backend marks as disabled are hidden. Enabled actions that
+// Capabilities the backend can't execute are hidden. Executable actions that
 // don't fit the current selection stay visible but disabled (with a reason).
 const availableActions = computed<ActionOption[]>(() => {
   const capabilities = store.capabilities
-    .filter((capability) => capability.enabled && capability.id !== "video.compose")
+    .filter((capability) => isExecutable(capability) && capability.id !== "video.compose")
     .sort((left, right) => {
       const leftPresentation = presentationFor(left);
       const rightPresentation = presentationFor(right);
@@ -121,7 +122,8 @@ watch(
     }
     const asset = store.assets.find((candidate) => candidate.id === result.assetId);
     const splitCapability = store.capabilities.find(
-      (capability) => capability.id === "video.split" && capability.enabled,
+      (capability) =>
+        capability.id === "video.split" && isExecutable(capability),
     );
     if (asset && splitCapability) {
       store.clearSelection();
