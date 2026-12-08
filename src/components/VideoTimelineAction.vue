@@ -101,7 +101,11 @@ function addMarkerAtCurrent() {
   }
   markers.value = [...markers.value, next].sort((left, right) => left - right);
   error.value = null;
-  console.log(markers.value);
+}
+
+// Markers are numbered in time order, matching the tags on the timeline.
+function markerLabel(index: number) {
+  return `Marker ${index + 1}`;
 }
 
 function removeMarker(marker: number) {
@@ -172,28 +176,41 @@ function submit() {
 
       <div v-if="isSplit" class="space-y-3 rounded-lg border bg-background p-4">
         <div class="flex flex-wrap items-center justify-between gap-3 text-sm">
-          <span class="font-medium">Playhead</span>
+          <div>
+            <p class="font-medium">Marker position</p>
+            <p class="text-muted-foreground">
+              Move to the point where the video should be cut, then add a marker there.
+            </p>
+          </div>
           <span class="text-muted-foreground">Duration {{ formatTime(duration) }}</span>
         </div>
 
         <TimeSliderInput
-          label="Playhead"
+          label="Marker position"
           :model-value="currentTime"
           :max="duration"
           :disabled="!duration"
           @update:model-value="seek"
         />
 
-        <div class="relative h-4 rounded-full bg-muted">
+        <!-- Markers on the timeline, each tagged with its number from the list. -->
+        <div class="relative mt-6 h-4 rounded-full bg-muted">
           <button
-            v-for="marker in sortedMarkers"
+            v-for="(marker, index) in sortedMarkers"
             :key="marker"
             class="absolute top-1/2 h-5 w-1 -translate-y-1/2 rounded-full bg-primary"
             type="button"
             :style="{ left: markerLeft(marker) }"
-            :title="formatTime(marker)"
+            :title="`${markerLabel(index)} · ${formatTime(marker)}`"
+            :aria-label="`Go to ${markerLabel(index)} at ${formatTime(marker)}`"
             @click="seek(marker)"
-          />
+          >
+            <span
+              class="pointer-events-none absolute bottom-full left-1/2 mb-1 -translate-x-1/2 whitespace-nowrap rounded bg-primary px-1 text-[10px] font-semibold leading-4 text-primary-foreground"
+            >
+              {{ index + 1 }}
+            </span>
+          </button>
         </div>
       </div>
 
@@ -202,7 +219,7 @@ function submit() {
           <div>
             <p>Split markers</p>
             <p class="text-muted-foreground">
-              Add markers at the current playhead position.
+              Each marker cuts the video at that point; adding one uses the marker position above.
             </p>
           </div>
           <Button variant="outline" @click="addMarkerAtCurrent">
@@ -221,18 +238,19 @@ function submit() {
 
         <div v-if="sortedMarkers.length" class="mt-4 grid gap-2">
           <div
-            v-for="marker in sortedMarkers"
+            v-for="(marker, index) in sortedMarkers"
             :key="marker"
             class="flex items-center justify-between gap-3 rounded-md bg-muted px-3 py-2"
           >
-            <button class="text-sm font-medium" type="button" @click="seek(marker)">
-              {{ formatTime(marker) }}
+            <button class="flex items-center gap-2 text-sm" type="button" @click="seek(marker)">
+              <span class="font-medium">{{ markerLabel(index) }}</span>
+              <span class="font-mono text-muted-foreground tabular-nums">{{ formatTime(marker) }}</span>
             </button>
             <Button
               variant="ghost"
               size="icon"
-              title="Remove marker"
-              aria-label="Remove marker"
+              :title="`Remove ${markerLabel(index)}`"
+              :aria-label="`Remove ${markerLabel(index)}`"
               @click="removeMarker(marker)"
             >
               <Trash2 class="h-4 w-4 text-destructive" />
