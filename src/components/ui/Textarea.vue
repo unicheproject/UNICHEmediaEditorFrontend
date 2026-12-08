@@ -20,7 +20,8 @@ defineEmits<{
     :rows="rows ?? 3"
     :class="
       cn(
-        'flex form-textarea disabled:cursor-not-allowed disabled:opacity-50',
+        // Smaller placeholder text; a textarea wraps it on its own.
+        'flex form-textarea placeholder:text-xs placeholder:leading-snug disabled:cursor-not-allowed disabled:opacity-50',
         $props.class,
       )
     "

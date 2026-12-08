@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { ChevronDown, ChevronUp } from "lucide-vue-next";
-import { computed, ref } from "vue";
+import { computed, nextTick, onMounted, ref, watch } from "vue";
 
 import { cn } from "@/lib/utils";
 
@@ -29,13 +29,46 @@ const inputEl = ref<HTMLInputElement>();
 // overlap the unit, so number fields with a unit get our own stepper.
 const showStepper = computed(() => Boolean(props.suffix) && props.type === "number");
 
+// A native placeholder is stuck on one line at the field's font size, so long
+// ones (e.g. a job field's description) get cut off. Instead the placeholder
+// is drawn by an overlay in smaller text that wraps, and the field grows to
+// fit it. The native one stays (transparent) so assistive tech still reads it.
+const showPlaceholder = computed(
+  () => Boolean(props.placeholder) && (props.modelValue === undefined || props.modelValue === null || props.modelValue === ""),
+);
+
 const inputClass = computed(() =>
   cn(
     "flex form-input file:border-0 file:bg-transparent file:text-sm file:font-medium placeholder:text-muted-foreground disabled:cursor-not-allowed disabled:opacity-50",
     showStepper.value &&
       "[appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none",
+    props.placeholder && "[grid-area:1/1] self-stretch",
+    showPlaceholder.value && "placeholder:text-transparent",
     props.class,
   ),
+);
+
+// The overlay lines up with the typed text, so it copies the field's
+// horizontal padding and borders (callers may change the padding, e.g. to
+// make room for an icon).
+const overlayStyle = ref<Record<string, string>>({});
+
+function measureOverlay() {
+  const input = inputEl.value;
+  if (!input || !props.placeholder) {
+    return;
+  }
+  const style = getComputedStyle(input);
+  overlayStyle.value = {
+    paddingLeft: `calc(${style.paddingLeft} + ${style.borderLeftWidth})`,
+    paddingRight: `calc(${style.paddingRight} + ${style.borderRightWidth})`,
+  };
+}
+
+onMounted(measureOverlay);
+watch(
+  () => [props.class, props.suffix, props.placeholder],
+  () => nextTick(measureOverlay),
 );
 
 // Reserve room on the right so typed values never run under the unit (and
@@ -66,9 +99,11 @@ function stepBy(direction: 1 | -1) {
 </script>
 
 <template>
-  <!-- Only wrap when a unit is shown, so callers positioning siblings
-       relative to the input (e.g. icons) are unaffected. -->
-  <div v-if="suffix" class="relative">
+  <!-- Wrap only when a unit or placeholder is shown, so callers positioning
+       siblings relative to the input (e.g. icons) are unaffected otherwise.
+       The grid stacks the input and the placeholder overlay in one cell, so a
+       wrapping placeholder makes the field taller. -->
+  <div v-if="suffix || placeholder" class="relative grid">
     <input
       ref="inputEl"
       v-bind="$attrs"
@@ -83,7 +118,16 @@ function stepBy(direction: 1 | -1) {
       :class="inputClass"
       @input="onInput"
     />
+    <span
+      v-if="showPlaceholder"
+      aria-hidden="true"
+      class="pointer-events-none w-0 min-w-full self-center py-2 text-xs leading-snug text-muted-foreground [grid-area:1/1] [overflow-wrap:anywhere]"
+      :style="overlayStyle"
+    >
+      {{ placeholder }}
+    </span>
     <div
+      v-if="suffix"
       :class="
         cn(
           'pointer-events-none absolute inset-y-0 flex items-center gap-1.5 text-sm text-muted-foreground',
@@ -118,10 +162,10 @@ function stepBy(direction: 1 | -1) {
   </div>
   <input
     v-else
+    ref="inputEl"
     v-bind="$attrs"
     :value="modelValue"
     :type="type ?? 'text'"
-    :placeholder="placeholder"
     :required="required"
     :min="min"
     :max="max"
