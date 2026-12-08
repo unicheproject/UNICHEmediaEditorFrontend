@@ -9,7 +9,7 @@ import SliderInput from "@/components/ui/SliderInput.vue";
 import Textarea from "@/components/ui/Textarea.vue";
 import AssetOrderAction from "@/components/AssetOrderAction.vue";
 import AudioMixAction from "@/components/AudioMixAction.vue";
-import ImageCropAction from "@/components/ImageCropAction.vue";
+import CropAction from "@/components/CropAction.vue";
 import ImageResizeAction from "@/components/ImageResizeAction.vue";
 import VideoSubtitleEmbedAction from "@/components/VideoSubtitleEmbedAction.vue";
 import VideoTimelineAction from "@/components/VideoTimelineAction.vue";
@@ -121,12 +121,19 @@ const timelineAsset = computed(() => {
   const [asset] = store.selectedAssets;
   return asset?.media_type === "video" ? asset : null;
 });
+// image.crop and video.crop share the visual crop dialog; each needs a
+// selected asset of its own media type.
+const CROP_MEDIA_TYPES: Record<string, MediaType> = {
+  "image.crop": "image",
+  "video.crop": "video",
+};
 const cropAsset = computed(() => {
-  if (!props.action || props.action.id !== "image.crop") {
+  const mediaType = props.action ? CROP_MEDIA_TYPES[props.action.id] : undefined;
+  if (!mediaType) {
     return null;
   }
   const [asset] = store.selectedAssets;
-  return asset?.media_type === "image" ? asset : null;
+  return asset?.media_type === mediaType ? asset : null;
 });
 const resizeAsset = computed(() => {
   if (!props.action || props.action.id !== "image.resize") {
@@ -200,7 +207,7 @@ function submit() {
     @submit="emit('submit', $event)"
   />
 
-  <ImageCropAction
+  <CropAction
     v-else-if="action && cropAsset"
     :open="open"
     :action="action"

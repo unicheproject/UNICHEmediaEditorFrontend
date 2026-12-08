@@ -20,7 +20,18 @@ const emit = defineEmits<{
   submit: [params: Record<string, unknown>];
 }>();
 
-const { url: imageUrl } = useAssetObjectUrl(() => props.asset.id);
+const { url: assetUrl } = useAssetObjectUrl(() => props.asset.id);
+
+const isVideo = computed(() => props.asset.media_type === "video");
+const mediaLabel = computed(() => (isVideo.value ? "Video" : "Image"));
+
+// Cropper.js only works on images, so for a video a single frame is captured
+// into an image and cropped instead; the slider picks which frame is shown.
+const video = ref<HTMLVideoElement | null>(null);
+const frameUrl = ref<string | undefined>(undefined);
+const videoDuration = ref(0);
+const frameTime = ref(0);
+const sourceUrl = computed(() => (isVideo.value ? frameUrl.value : assetUrl.value));
 
 const image = ref<HTMLImageElement | null>(null);
 // The crop rectangle in original-image pixels. Source of truth for submit:
@@ -261,6 +272,74 @@ const yInput = cropField("y");
 const widthInput = cropField("width");
 const heightInput = cropField("height");
 
+function revokeFrame() {
+  if (frameUrl.value) {
+    URL.revokeObjectURL(frameUrl.value);
+    frameUrl.value = undefined;
+  }
+}
+
+function onVideoMetadata() {
+  if (!video.value) {
+    return;
+  }
+  videoDuration.value = Number.isFinite(video.value.duration) ? video.value.duration : 0;
+  // Skip the very start, which is often a black or fade-in frame.
+  seekFrame(Math.min(1, videoDuration.value / 2));
+}
+
+function seekFrame(raw: string | number) {
+  const time = Math.min(Math.max(Number(raw) || 0, 0), videoDuration.value);
+  frameTime.value = time;
+  if (video.value) {
+    video.value.currentTime = time;
+  }
+}
+
+// Draws the frame the video is showing into an image, which becomes the
+// cropper's source. Same-origin blob URL, so the canvas is never tainted.
+function captureFrame() {
+  const element = video.value;
+  if (!element || !element.videoWidth || !element.videoHeight) {
+    return;
+  }
+  const canvas = document.createElement("canvas");
+  canvas.width = element.videoWidth;
+  canvas.height = element.videoHeight;
+  canvas.getContext("2d")?.drawImage(element, 0, 0, canvas.width, canvas.height);
+  const assetId = props.asset.id;
+  canvas.toBlob(
+    (blob) => {
+      // Drop frames that arrive after the dialog moved on to another asset.
+      if (!blob || props.asset.id !== assetId) {
+        return;
+      }
+      revokeFrame();
+      frameUrl.value = URL.createObjectURL(blob);
+    },
+    "image/jpeg",
+    0.92,
+  );
+}
+
+// Called whenever the source image loads. A new video frame of the same size
+// is swapped into the existing cropper so the selection stays where it is;
+// anything else (first load, another asset) sets the cropper up afresh.
+function onSourceLoad() {
+  const element = image.value;
+  if (
+    element &&
+    cropper &&
+    cropperImage &&
+    naturalSize.value.width === element.naturalWidth &&
+    naturalSize.value.height === element.naturalHeight
+  ) {
+    cropperImage.src = element.src;
+    return;
+  }
+  initCropper();
+}
+
 function initCropper() {
   destroyCropper();
   if (!image.value) {
@@ -289,15 +368,27 @@ watch(
   () => {
     error.value = null;
     destroyCropper();
+    revokeFrame();
+    videoDuration.value = 0;
+    frameTime.value = 0;
   },
 );
 
-onBeforeUnmount(destroyCropper);
+onBeforeUnmount(() => {
+  destroyCropper();
+  revokeFrame();
+});
+
+function formatTime(value: number) {
+  const minutes = Math.floor(value / 60);
+  const seconds = (value % 60).toFixed(2).padStart(5, "0");
+  return `${String(minutes).padStart(2, "0")}:${seconds}`;
+}
 
 function submit() {
   const rect = { ...cropBox.value };
   if (rect.width <= 0 || rect.height <= 0) {
-    error.value = "Draw a crop area on the image before continuing.";
+    error.value = `Draw a crop area on the ${isVideo.value ? "frame" : "image"} before continuing.`;
     return;
   }
   emit("submit", rect);
@@ -314,7 +405,38 @@ function submit() {
   >
     <form class="space-y-4" @submit.prevent="submit">
       <div class="relative h-[60vh] overflow-hidden rounded-lg border bg-black">
-        <img ref="image" :src="imageUrl" alt="" class="hidden" @load="initCropper" />
+        <img ref="image" :src="sourceUrl" alt="" class="hidden" @load="onSourceLoad" />
+        <video
+          v-if="isVideo"
+          ref="video"
+          :src="assetUrl"
+          class="hidden"
+          muted
+          playsinline
+          preload="auto"
+          @loadedmetadata="onVideoMetadata"
+          @seeked="captureFrame"
+        />
+      </div>
+
+      <div v-if="isVideo" class="space-y-2 rounded-lg border bg-background p-3 text-sm">
+        <div class="flex items-center justify-between gap-3">
+          <span class="field-label">Preview frame</span>
+          <span class="text-muted-foreground">
+            {{ formatTime(frameTime) }} / {{ formatTime(videoDuration) }}
+          </span>
+        </div>
+        <input
+          class="w-full accent-primary"
+          type="range"
+          min="0"
+          :max="videoDuration || 0"
+          step="0.01"
+          :value="frameTime"
+          :disabled="!videoDuration"
+          @input="seekFrame(($event.target as HTMLInputElement).value)"
+        />
+        <span class="field-hint">Only changes the preview; the crop applies to the whole video.</span>
       </div>
 
       <div class="grid grid-cols-2 gap-4 sm:grid-cols-4">
@@ -338,7 +460,7 @@ function submit() {
 
       <div class="flex flex-wrap items-center justify-between gap-3 rounded-lg border bg-background p-3 text-sm">
         <span class="text-muted-foreground">
-          Image: {{ naturalSize.width }} × {{ naturalSize.height }} px
+          {{ mediaLabel }}: {{ naturalSize.width }} × {{ naturalSize.height }} px
         </span>
         <Button type="button" variant="outline" size="sm" @click="resetSelection">
           Reset selection
