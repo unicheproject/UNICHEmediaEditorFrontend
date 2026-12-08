@@ -390,7 +390,7 @@ async function uploadFiles(event: Event) {
       <Card
         v-for="upload in store.uploads"
         :key="`upload-${upload.id}`"
-        class="flex h-[350px] flex-col overflow-hidden"
+        class="flex min-h-[350px] flex-col overflow-hidden"
       >
         <div class="relative flex aspect-[4/3] items-center justify-center bg-muted">
           <div class="h-8 w-8 animate-spin rounded-full border-2 border-muted-foreground/30 border-t-primary" />
@@ -399,7 +399,7 @@ async function uploadFiles(event: Event) {
           </Badge>
         </div>
         <div class="flex min-h-32 flex-1 flex-col p-3">
-          <p class="truncate font-bold" :title="upload.name">{{ upload.name }}</p>
+          <p class="font-bold [overflow-wrap:anywhere]">{{ upload.name }}</p>
           <p class="mt-1 text-xs text-muted-foreground">{{ upload.progress }}%</p>
           <div class="mt-auto h-1.5 overflow-hidden rounded-full bg-muted">
             <div class="h-full rounded-full bg-primary transition-all" :style="{ width: `${upload.progress}%` }" />
@@ -410,7 +410,7 @@ async function uploadFiles(event: Event) {
       <Card
         v-for="job in pendingJobs"
         :key="`job-${job.id}`"
-        class="flex h-[350px] flex-col overflow-hidden"
+        class="flex min-h-[350px] flex-col overflow-hidden"
       >
         <div class="relative flex aspect-[4/3] items-center justify-center bg-muted">
           <div class="h-8 w-8 animate-spin rounded-full border-2 border-muted-foreground/30 border-t-primary" />
@@ -419,7 +419,7 @@ async function uploadFiles(event: Event) {
           </Badge>
         </div>
         <div class="flex min-h-32 flex-1 flex-col p-3">
-          <p class="truncate font-bold" :title="store.capabilityTitle(job.capability_id)">
+          <p class="font-bold [overflow-wrap:anywhere]">
             {{ store.capabilityTitle(job.capability_id) }}
           </p>
           <p class="mt-1 text-xs text-muted-foreground">
@@ -436,7 +436,7 @@ async function uploadFiles(event: Event) {
         :key="asset.id"
         :class="
           cn(
-            'group flex h-[350px] cursor-pointer flex-col overflow-hidden transition-colors hover:shadow-lg hover:border-2 hover:border-primary/60',
+            'group flex min-h-[350px] cursor-pointer flex-col overflow-hidden transition-colors hover:shadow-lg hover:border-2 hover:border-primary/60',
             isSelected(asset) && 'border-2 border-primary ring-2 ring-primary/20',
           )
         "
@@ -493,7 +493,7 @@ async function uploadFiles(event: Event) {
         </div>
         <div class="flex min-h-32 flex-1 flex-col p-3">
           <div class="flex items-start justify-between gap-1">
-            <p class="font-bold line-clamp-2 truncate" :title="asset.original_filename">
+            <p class="min-w-0 font-bold [overflow-wrap:anywhere]">
               {{ asset.original_filename }}
             </p>
             <button
