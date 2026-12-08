@@ -2,6 +2,7 @@
 import { computed } from "vue";
 
 import Input from "@/components/ui/Input.vue";
+import { cn } from "@/lib/utils";
 
 const props = defineProps<{
   modelValue?: string | number;
@@ -10,6 +11,8 @@ const props = defineProps<{
   step?: string | number;
   required?: boolean;
   suffix?: string;
+  // Shown in the numeric field while no value is set.
+  placeholder?: string;
 }>();
 
 const emit = defineEmits<{
@@ -29,17 +32,31 @@ const fieldWidth = computed(() => {
     ),
   );
   const suffixChars = props.suffix?.length ?? 0;
+  // The placeholder shows while unset, so it must fit too.
+  const placeholderChars = (props.placeholder ?? "Not set").length;
+  if (placeholderChars > valueChars) {
+    return `calc(${placeholderChars + suffixChars}ch + 80px)`;
+  }
   // 14px left padding, ~6px between value and unit, 44px for the stepper and
   // right padding, 3px of borders, plus a little breathing room.
   return `calc(${valueChars + suffixChars}ch + 80px)`;
 });
+
+// No value yet: the field is left out of the job and the backend default
+// applies. The slider is then drawn muted with its thumb parked at a neutral
+// spot (0 when in range, e.g. 0 dB, otherwise the middle) so it doesn't read
+// as if the minimum had been chosen; moving it sets a real value.
+const isUnset = computed(() => Number.isNaN(Number.parseFloat(String(props.modelValue ?? ""))));
+const neutralValue = computed(() =>
+  sliderMin.value <= 0 && sliderMax.value >= 0 ? 0 : (sliderMin.value + sliderMax.value) / 2,
+);
 
 // Keep the slider thumb in range while the numeric field holds an empty or
 // out-of-range draft value.
 const sliderValue = computed(() => {
   const parsed = Number.parseFloat(String(props.modelValue ?? ""));
   if (Number.isNaN(parsed)) {
-    return sliderMin.value;
+    return neutralValue.value;
   }
   return Math.min(Math.max(parsed, sliderMin.value), sliderMax.value);
 });
@@ -49,7 +66,7 @@ const sliderValue = computed(() => {
   <div class="flex items-center gap-3">
     <div class="min-w-0 flex-1">
       <input
-        class="w-full accent-primary"
+        :class="cn('w-full', isUnset ? 'accent-muted-foreground opacity-50 hover:opacity-80' : 'accent-primary')"
         type="range"
         :min="sliderMin"
         :max="sliderMax"
@@ -72,6 +89,7 @@ const sliderValue = computed(() => {
         :step="step"
         :required="required"
         :suffix="suffix"
+        :placeholder="placeholder ?? 'Not set'"
         @update:model-value="emit('update:modelValue', String($event))"
       />
     </div>
