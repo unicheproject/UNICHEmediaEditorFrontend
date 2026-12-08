@@ -1,9 +1,10 @@
 <script setup lang="ts">
-import { onBeforeUnmount, ref, watch } from "vue";
+import { computed, onBeforeUnmount, ref, watch } from "vue";
 import Cropper, { type CropperCanvas, type CropperImage, type CropperSelection } from "cropperjs";
 
 import Button from "@/components/ui/Button.vue";
 import Dialog from "@/components/ui/Dialog.vue";
+import Input from "@/components/ui/Input.vue";
 import { capabilitySummary } from "@/lib/capabilities";
 import { useAssetObjectUrl } from "@/composables/useAssetObjectUrl";
 import type { Asset, Capability } from "@/types/api";
@@ -22,7 +23,10 @@ const emit = defineEmits<{
 const { url: imageUrl } = useAssetObjectUrl(() => props.asset.id);
 
 const image = ref<HTMLImageElement | null>(null);
+// The crop rectangle in original-image pixels. Source of truth for submit:
+// the visual selection writes it, and so do the numeric fields.
 const cropBox = ref({ x: 0, y: 0, width: 0, height: 0 });
+const naturalSize = ref({ width: 0, height: 0 });
 const error = ref<string | null>(null);
 
 // Static (non-zoomable, non-rotatable) image with a single draggable/resizable
@@ -53,6 +57,9 @@ let cropper: Cropper | null = null;
 let cropperCanvas: CropperCanvas | null = null;
 let cropperImage: CropperImage | null = null;
 let selection: CropperSelection | null = null;
+// Set while the numeric fields drive the selection, so the (screen-rounded)
+// selection doesn't overwrite the exact values the user typed.
+let syncingFromInputs = false;
 
 function destroyCropper() {
   selection?.removeEventListener("change", onSelectionChange);
@@ -62,6 +69,7 @@ function destroyCropper() {
   cropperImage = null;
   selection = null;
   cropBox.value = { x: 0, y: 0, width: 0, height: 0 };
+  naturalSize.value = { width: 0, height: 0 };
 }
 
 // Maps the selection's on-screen rectangle back to pixel coordinates in the
@@ -96,6 +104,27 @@ function naturalRectFromSelection(rect: Rect | null = selection) {
   const right = Math.min(Math.max(Math.round(Math.max(topLeft.x, bottomRight.x)), 0), naturalWidth);
   const bottom = Math.min(Math.max(Math.round(Math.max(topLeft.y, bottomRight.y)), 0), naturalHeight);
   return { x: left, y: top, width: right - left, height: bottom - top };
+}
+
+// Inverse of naturalRectFromSelection: maps an original-image rectangle to
+// the selection's canvas coordinates.
+function selectionRectFromNatural(rect: Rect): Rect | null {
+  if (!cropperImage || !image.value) {
+    return null;
+  }
+  const [a, b, c, d, e, f] = cropperImage.$getTransform();
+  const centerX = image.value.naturalWidth / 2;
+  const centerY = image.value.naturalHeight / 2;
+  const toCanvas = (x: number, y: number) => {
+    const u = x - centerX;
+    const v = y - centerY;
+    return { x: centerX + e + a * u + c * v, y: centerY + f + b * u + d * v };
+  };
+  const p1 = toCanvas(rect.x, rect.y);
+  const p2 = toCanvas(rect.x + rect.width, rect.y + rect.height);
+  const left = Math.min(p1.x, p2.x);
+  const top = Math.min(p1.y, p2.y);
+  return { x: left, y: top, width: Math.abs(p2.x - p1.x), height: Math.abs(p2.y - p1.y) };
 }
 
 // The image's on-screen rectangle in canvas coordinates (the space the
@@ -158,6 +187,9 @@ function onSelectionChange(event: Event) {
     }
     return;
   }
+  if (syncingFromInputs) {
+    return;
+  }
   const rect = naturalRectFromSelection(next);
   if (rect) {
     cropBox.value = rect;
@@ -181,11 +213,60 @@ function resetSelection() {
   );
 }
 
+type CropField = keyof Rect;
+
+// Applies a typed value, keeping the rectangle inside the image: the typed
+// field wins and the paired size/offset is reduced to fit.
+function setCropField(field: CropField, raw: string | number) {
+  const value = Math.round(Number(raw));
+  const { width: maxWidth, height: maxHeight } = naturalSize.value;
+  if (raw === "" || !Number.isFinite(value) || !maxWidth || !maxHeight) {
+    return;
+  }
+  const next = { ...cropBox.value };
+  if (field === "x") {
+    next.x = Math.min(Math.max(value, 0), maxWidth - 1);
+    next.width = Math.min(next.width, maxWidth - next.x);
+  } else if (field === "y") {
+    next.y = Math.min(Math.max(value, 0), maxHeight - 1);
+    next.height = Math.min(next.height, maxHeight - next.y);
+  } else if (field === "width") {
+    next.width = Math.min(Math.max(value, 1), maxWidth);
+    next.x = Math.min(next.x, maxWidth - next.width);
+  } else {
+    next.height = Math.min(Math.max(value, 1), maxHeight);
+    next.y = Math.min(next.y, maxHeight - next.height);
+  }
+  cropBox.value = next;
+  const canvasRect = selectionRectFromNatural(next);
+  if (selection && canvasRect) {
+    syncingFromInputs = true;
+    try {
+      selection.$change(canvasRect.x, canvasRect.y, canvasRect.width, canvasRect.height);
+    } finally {
+      syncingFromInputs = false;
+    }
+  }
+}
+
+function cropField(field: CropField) {
+  return computed({
+    get: () => (naturalSize.value.width ? String(cropBox.value[field]) : ""),
+    set: (raw: string | number) => setCropField(field, raw),
+  });
+}
+
+const xInput = cropField("x");
+const yInput = cropField("y");
+const widthInput = cropField("width");
+const heightInput = cropField("height");
+
 function initCropper() {
   destroyCropper();
   if (!image.value) {
     return;
   }
+  naturalSize.value = { width: image.value.naturalWidth, height: image.value.naturalHeight };
   cropper = new Cropper(image.value, { template: CROPPER_TEMPLATE });
   cropperCanvas = cropper.getCropperCanvas();
   cropperImage = cropper.getCropperImage();
@@ -214,8 +295,8 @@ watch(
 onBeforeUnmount(destroyCropper);
 
 function submit() {
-  const rect = naturalRectFromSelection();
-  if (!rect || rect.width <= 0 || rect.height <= 0) {
+  const rect = { ...cropBox.value };
+  if (rect.width <= 0 || rect.height <= 0) {
     error.value = "Draw a crop area on the image before continuing.";
     return;
   }
@@ -236,9 +317,28 @@ function submit() {
         <img ref="image" :src="imageUrl" alt="" class="hidden" @load="initCropper" />
       </div>
 
+      <div class="grid grid-cols-2 gap-4 sm:grid-cols-4">
+        <label class="block space-y-2">
+          <span class="field-label">X</span>
+          <Input v-model="xInput" type="number" step="1" min="0" :max="Math.max(naturalSize.width - 1, 0)" suffix="px" />
+        </label>
+        <label class="block space-y-2">
+          <span class="field-label">Y</span>
+          <Input v-model="yInput" type="number" step="1" min="0" :max="Math.max(naturalSize.height - 1, 0)" suffix="px" />
+        </label>
+        <label class="block space-y-2">
+          <span class="field-label">Width</span>
+          <Input v-model="widthInput" type="number" step="1" min="1" :max="naturalSize.width" suffix="px" />
+        </label>
+        <label class="block space-y-2">
+          <span class="field-label">Height</span>
+          <Input v-model="heightInput" type="number" step="1" min="1" :max="naturalSize.height" suffix="px" />
+        </label>
+      </div>
+
       <div class="flex flex-wrap items-center justify-between gap-3 rounded-lg border bg-background p-3 text-sm">
         <span class="text-muted-foreground">
-          Selection: {{ cropBox.width }} × {{ cropBox.height }} px at ({{ cropBox.x }}, {{ cropBox.y }})
+          Image: {{ naturalSize.width }} × {{ naturalSize.height }} px
         </span>
         <Button type="button" variant="outline" size="sm" @click="resetSelection">
           Reset selection
