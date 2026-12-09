@@ -9,11 +9,13 @@ import SliderInput from "@/components/ui/SliderInput.vue";
 import Textarea from "@/components/ui/Textarea.vue";
 import AssetOrderAction from "@/components/AssetOrderAction.vue";
 import AudioMixAction from "@/components/AudioMixAction.vue";
+import ColourAdjustPreview from "@/components/ColourAdjustPreview.vue";
 import CropAction from "@/components/CropAction.vue";
 import ResizeAction from "@/components/ResizeAction.vue";
 import VideoSubtitleEmbedAction from "@/components/VideoSubtitleEmbedAction.vue";
 import VideoTimelineAction from "@/components/VideoTimelineAction.vue";
 import type { MediaType } from "@/types/api";
+import { cn } from "@/lib/utils";
 
 // Capabilities that take an ordered asset_ids list, and how to present the
 // reorderable item list for each.
@@ -149,6 +151,28 @@ const resizeAsset = computed(() => {
   return asset?.media_type === mediaType ? asset : null;
 });
 
+// image.colour.adjust shows a live preview of the selected image above its sliders.
+const colourAdjustAsset = computed(() => {
+  if (props.action?.id !== "image.colour.adjust") {
+    return null;
+  }
+  const [asset] = store.selectedAssets;
+  return asset?.media_type === "image" ? asset : null;
+});
+
+// A slider value, or the field's default (the "unchanged" value) while unset.
+function numericValue(name: string, fallback: number) {
+  const raw = values[name]?.trim();
+  if (raw) {
+    const value = Number(raw);
+    if (Number.isFinite(value)) {
+      return value;
+    }
+  }
+  const property = fields.value.find(([field]) => field === name)?.[1];
+  return typeof property?.default === "number" ? property.default : fallback;
+}
+
 watch(
   () => props.action?.id,
   () => {
@@ -263,7 +287,7 @@ function submit() {
     :open="open && !!action"
     :title="action?.title ?? 'Action'"
     :description="action ? capabilitySummary(action) : undefined"
-    class="max-h-[90vh] overflow-auto"
+    :class="cn('max-h-[90vh] overflow-auto', colourAdjustAsset && 'max-w-3xl')"
     @close="emit('close')"
   >
     <div
@@ -301,6 +325,14 @@ function submit() {
     </div>
 
     <form v-else-if="action" class="space-y-4" @submit.prevent="submit">
+      <ColourAdjustPreview
+        v-if="colourAdjustAsset"
+        :asset="colourAdjustAsset"
+        :brightness="numericValue('brightness', 100)"
+        :contrast="numericValue('contrast', 0)"
+        :saturation="numericValue('saturation', 100)"
+      />
+
       <div v-if="fields.length" class="space-y-4">
         <label v-for="[name, property] in fields" :key="name" class="block space-y-2">
           <span class="field-label">
