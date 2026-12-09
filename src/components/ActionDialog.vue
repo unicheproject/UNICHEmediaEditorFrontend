@@ -10,7 +10,7 @@ import Textarea from "@/components/ui/Textarea.vue";
 import AssetOrderAction from "@/components/AssetOrderAction.vue";
 import AudioMixAction from "@/components/AudioMixAction.vue";
 import CropAction from "@/components/CropAction.vue";
-import ImageResizeAction from "@/components/ImageResizeAction.vue";
+import ResizeAction from "@/components/ResizeAction.vue";
 import VideoSubtitleEmbedAction from "@/components/VideoSubtitleEmbedAction.vue";
 import VideoTimelineAction from "@/components/VideoTimelineAction.vue";
 import type { MediaType } from "@/types/api";
@@ -135,12 +135,18 @@ const cropAsset = computed(() => {
   const [asset] = store.selectedAssets;
   return asset?.media_type === mediaType ? asset : null;
 });
+// image.resize and video.resize share the visual resize dialog.
+const RESIZE_MEDIA_TYPES: Record<string, MediaType> = {
+  "image.resize": "image",
+  "video.resize": "video",
+};
 const resizeAsset = computed(() => {
-  if (!props.action || props.action.id !== "image.resize") {
+  const mediaType = props.action ? RESIZE_MEDIA_TYPES[props.action.id] : undefined;
+  if (!mediaType) {
     return null;
   }
   const [asset] = store.selectedAssets;
-  return asset?.media_type === "image" ? asset : null;
+  return asset?.media_type === mediaType ? asset : null;
 });
 
 watch(
@@ -216,7 +222,7 @@ function submit() {
     @submit="emit('submit', $event)"
   />
 
-  <ImageResizeAction
+  <ResizeAction
     v-else-if="action && resizeAsset"
     :open="open"
     :action="action"

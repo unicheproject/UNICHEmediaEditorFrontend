@@ -30,7 +30,7 @@ import Input from "@/components/ui/Input.vue";
 import Select from "@/components/ui/Select.vue";
 import { downloadAsset } from "@/lib/api";
 import { mediaLabel } from "@/lib/capabilities";
-import { cn } from "@/lib/utils";
+import { cn, formatBytes } from "@/lib/utils";
 import { useWorkspaceStore } from "@/stores/workspace";
 import type { Asset, JobStatus, MediaType, ProvenanceKind } from "@/types/api";
 
@@ -108,16 +108,6 @@ function iconFor(mediaType: MediaType) {
   }[mediaType];
 }
 
-function formatSize(bytes: number) {
-  if (bytes < 1024) {
-    return `${bytes} B`;
-  }
-  if (bytes < 1024 * 1024) {
-    return `${(bytes / 1024).toFixed(1)} KB`;
-  }
-  return `${(bytes / 1024 / 1024).toFixed(1)} MB`;
-}
-
 function formatDuration(seconds: number) {
   const total = Math.round(seconds);
   const hours = Math.floor(total / 3600);
@@ -127,7 +117,7 @@ function formatDuration(seconds: number) {
 }
 
 function assetDetails(asset: Asset) {
-  const parts = [asset.extension.toUpperCase(), formatSize(asset.size_bytes)];
+  const parts = [asset.extension.toUpperCase(), formatBytes(asset.size_bytes)];
   if ((asset.media_type === "image" || asset.media_type === "video") && asset.width && asset.height) {
     parts.push(`${asset.width}×${asset.height}`);
   }

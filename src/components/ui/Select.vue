@@ -8,6 +8,7 @@ const props = defineProps<{
   class?: string;
   // Unit shown inside the field, just left of the chevron (e.g. "px", "fps").
   suffix?: string;
+  disabled?: boolean;
 }>();
 
 defineEmits<{
@@ -24,6 +25,7 @@ const selectStyle = computed(() =>
   <div class="select-wrap">
     <select
       :value="modelValue"
+      :disabled="disabled"
       :style="selectStyle"
       :class="
         cn(
