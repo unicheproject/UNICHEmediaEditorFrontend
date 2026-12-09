@@ -658,8 +658,7 @@ function submit() {
       </div>
 
       <div class="rounded-lg border bg-background p-3 text-sm">
-        <span class="font-medium">Output:</span>
-        {{ outputSize.width }}×{{ outputSize.height }} px
+        <span class="font-medium">Output:</span>&nbsp;{{ outputSize.width }}×{{ outputSize.height }} px
         <template v-if="percentLabel"> ({{ percentLabel }})</template>
         <template v-if="estimatedBytes !== null">
           · <span title="Estimated from the source file size; the real size depends on compression.">
