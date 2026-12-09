@@ -1,5 +1,5 @@
 import { defineStore } from "pinia";
-import { computed, ref } from "vue";
+import { computed, ref, watch, type Ref } from "vue";
 
 import { api } from "@/lib/api";
 import type { TranscriptSegment } from "@/lib/transcriptExport";
@@ -7,6 +7,19 @@ import type { Asset, Capability, Job, JobStatus, Project, ShotDetectShot } from 
 
 const TERMINAL_STATUSES = new Set(["succeeded", "failed", "cancelled"]);
 export const JOBS_PAGE_SIZE = 10;
+const TOAST_DURATION_MS = 5000;
+
+function autoDismiss<T>(source: Ref<T | null>) {
+  let timer: number | undefined;
+  watch(source, (value) => {
+    window.clearTimeout(timer);
+    if (value !== null) {
+      timer = window.setTimeout(() => {
+        source.value = null;
+      }, TOAST_DURATION_MS);
+    }
+  });
+}
 
 export interface JobNotice {
   status: "succeeded" | "failed" | "cancelled";
@@ -90,6 +103,9 @@ export const useWorkspaceStore = defineStore("workspace", () => {
   const shotDetectResult = ref<ShotDetectResult | null>(null);
   const transcribeResult = ref<TranscribeResult | null>(null);
   const activePolls = new Map<string, number>();
+
+  autoDismiss(error);
+  autoDismiss(jobNotice);
 
   const selectedProject = computed(
     () => projects.value.find((project) => project.id === selectedProjectId.value) ?? null,
